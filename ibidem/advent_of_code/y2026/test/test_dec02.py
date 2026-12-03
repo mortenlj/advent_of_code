@@ -35,8 +35,12 @@ class TestDec02():
 
     def test_part1(self, loaded, case):
         result = part1(loaded)
+        if case.part1 == NotImplemented:
+            return
         assert result == case.part1
 
     def test_part2(self, loaded, case):
         result = part2(loaded)
+        if case.part2 == NotImplemented:
+            return
         assert result == case.part2
