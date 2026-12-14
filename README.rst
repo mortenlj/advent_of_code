@@ -42,6 +42,32 @@ To add a pre-commit hook that generates tiles, copy ``pre-commit`` to ``.git/hoo
 .. _AoCTiles: ./AoCTiles
 .. _LiquidFun: https://github.com/LiquidFun/adventofcode/tree/main/AoCTiles
 
+.. AOC TILES BEGIN - 2026
+
+2026 - 7 ⭐
+............
+
+.. image:: Media/2026/01.png
+   :width: 161px
+   :target: ibidem/advent_of_code/y2026/dec01.py
+
+
+.. image:: Media/2026/02.png
+   :width: 161px
+   :target: ibidem/advent_of_code/y2026/dec02.py
+
+
+.. image:: Media/2026/03.png
+   :width: 161px
+   :target: ibidem/advent_of_code/y2026/dec03.py
+
+
+.. image:: Media/2026/04.png
+   :width: 161px
+   :target: ibidem/advent_of_code/y2026/dec04.py
+
+.. AOC TILES END - 2026
+
 .. AOC TILES BEGIN - 2025
 
 2025 - 20 ⭐
