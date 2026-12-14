@@ -36,25 +36,22 @@ def make_instruction(barcode: str) -> str:
 
 def make_candidates(barcode: str, must_have: frozenset[str]):
     for length in range(len(must_have), len(barcode)):
-        for start in range(len(barcode)):
-            candidate = barcode[start:start+length]
-            if len(candidate) < length:
-                continue
-            yield from one_questionmark(candidate, must_have)
+        candidate = barcode[:length]
+        yield from one_questionmark(candidate, must_have)
 
 
-@cache
-def one_questionmark(candidate: str, must_have: frozenset[str]) -> list[str]:
+def one_questionmark(candidate: str, must_have: frozenset[str]):
+    has = set(candidate)
     if not "?" in candidate:
-        return [candidate]
-    result = []
+        if has == must_have:
+            yield candidate
+        return
+    if len(has) + candidate.count("?") < len(must_have):
+        return
     for color in sorted(must_have):
         next = candidate.replace("?", color, count=1)
-        if "?" in next:
-            result.extend(one_questionmark(next, must_have))
-        else:
-            result.append(next)
-    return result
+        yield from one_questionmark(next, must_have)
+    return
 
 
 def part1(input: list[str]):
