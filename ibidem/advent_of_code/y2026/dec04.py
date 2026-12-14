@@ -1,6 +1,5 @@
 #!/usr/bin/env python
 import itertools
-import re
 from functools import cache
 
 from ibidem.advent_of_code.util import get_input_name
@@ -20,38 +19,21 @@ def is_valid(barcode: str, instruction: str) -> bool:
 
 
 def make_instruction(barcode: str) -> str:
-    must_have = set(barcode)
-    if "?" in must_have:
-        must_have.remove("?")
-    if len(must_have) == 0:
-        return "r"
-    if len(must_have) == 1:
-        return must_have.pop()
-    must_have = frozenset(must_have)
-    for candidate in make_candidates(barcode, must_have):
-        if is_valid(barcode, candidate):
-            return candidate
-    return barcode.replace("?", "r")
-
-
-def make_candidates(barcode: str, must_have: frozenset[str]):
-    for length in range(len(must_have), len(barcode)):
-        candidate = barcode[:length]
-        yield from one_questionmark(candidate, must_have)
-
-
-def one_questionmark(candidate: str, must_have: frozenset[str]):
-    has = set(candidate)
-    if not "?" in candidate:
-        if has == must_have:
-            yield candidate
-        return
-    if len(has) + candidate.count("?") < len(must_have):
-        return
-    for color in sorted(must_have):
-        next = candidate.replace("?", color, count=1)
-        yield from one_questionmark(next, must_have)
-    return
+    for length in range(1, len(barcode)):
+        candidate = ["?"] * length
+        for part in itertools.batched(barcode, length):
+            if "?" in candidate:
+                for i, c in enumerate(part):
+                    if c != "?" and candidate[i] == "?":
+                        candidate[i] = c
+            if not is_valid("".join(part), "".join(candidate)):
+                break
+        else:
+            result = "".join(candidate)
+            if "?" in candidate:
+                return result.replace("?", "r")
+            return result
+    return barcode
 
 
 def part1(input: list[str]):
