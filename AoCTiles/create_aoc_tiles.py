@@ -3,10 +3,11 @@ Author: LiquidFun
 Source: https://github.com/LiquidFun/adventofcode
 
 To use this script, you need to have a file named
-"session.cookie" in the same folder as this script.
+"session.cookie" in the repository root, which is the
+parent folder of the folder containing this script.
 
-It should contain a single line, the "session" cookie
-when logged in to https://adventofcode.com. Just
+It should contain a single line with only the "session"
+cookie value when logged in to https://adventofcode.com. Just
 paste it in there.
 
 Then install the requirements as listed in the requirements.txt:
@@ -110,6 +111,10 @@ class InvalidNumberOfScoresException(InvalidLeaderboardFileException):
     pass
 
 
+class LeaderboardDownloadException(Exception):
+    pass
+
+
 @cache
 def get_font(size: int, path: str):
     return ImageFont.truetype(str(AOC_DIR / path), size)
@@ -162,10 +167,7 @@ def get_paths_matching_regex(path: Path, pattern: str):
 
 def parse_leaderboard(leaderboard_path: Path, year: int) -> dict[str, DayScores]:
     no_stars = "You haven't collected any stars... yet."
-    if year < 2025:
-        start = '<span class="leaderboard-daydesc-both"> *Time *Rank *Score</span>\n'
-    else:
-        start = '<pre>Day   <span class="leaderboard-daydesc-first">-Part 1-</span>   <span class="leaderboard-daydesc-both">-Part 2-</span>\n'
+    start = r'<span class="leaderboard-daydesc-both">(?: *Time *Rank *Score|-Part 2-)</span>\n'
     end = "</pre>"
     with open(leaderboard_path) as file:
         html = file.read()
@@ -180,22 +182,18 @@ def parse_leaderboard(leaderboard_path: Path, year: int) -> dict[str, DayScores]
         leaderboard = {}
         for line in table_rows:
             day, *scores = re.split(r"\s+", line.strip())
-            if year < 2025:
-                if len(scores) not in (3, 6):
-                    raise InvalidNumberOfScoresException(
-                        f"Number scores for {day=} ({scores}) are not 3 or 6."
-                    )
-                values = [None if score == "-" else score for score in scores]
-                leaderboard[day] = DayScores(*values)
-            else:
-                if len(scores) not in (1, 2):
-                    raise InvalidNumberOfScoresException(
-                        f"Number scores for {day=} ({scores}) are not 1 or 2."
-                    )
-                values = [None if score == "-" else score for score in scores]
-                leaderboard[day] = DayScores(
-                    values[0], None, None, values[1], None, None
+            if len(scores) in (1, 2):
+                if len(scores) == 1:
+                    scores.append(None)
+                scores = [scores[0], None, None, scores[1], None, None]
+            values = [None if score == "-" else score for score in scores]
+            if len(values) not in (3, 6):
+                raise InvalidNumberOfScoresException(
+                    f"Number scores for {day=} ({scores}) are not 3 or 6."
                 )
+            if len(values) == 3:
+                values.extend([None, None, None])
+            leaderboard[day] = DayScores(*values)
         return leaderboard
 
 
@@ -216,14 +214,36 @@ def request_leaderboard(year: int) -> dict[str, DayScores]:
                 pass
     with open(SESSION_COOKIE_PATH) as cookie_file:
         session_cookie = cookie_file.read().strip()
-        data = requests.get(
-            PERSONAL_LEADERBOARD_URL.format(year=year),
-            cookies={"session": session_cookie},
-        ).text
-        leaderboard_path.parent.mkdir(exist_ok=True, parents=True)
-        with open(leaderboard_path, "w") as file:
-            file.write(data)
-    return parse_leaderboard(leaderboard_path, year)
+    if len(session_cookie) != 128:
+        raise LeaderboardDownloadException(
+            f"The session cookie in {SESSION_COOKIE_PATH} is not 128 characters long. "
+            "Paste only the cookie value, without any 'session=' prefix, "
+            f"into {SESSION_COOKIE_PATH}."
+        )
+    response = requests.get(
+        PERSONAL_LEADERBOARD_URL.format(year=year),
+        cookies={"session": session_cookie},
+        headers={
+            "User-Agent": "https://github.com/LiquidFun/aoc_tiles (personal fork)"
+        },
+    )
+    if response.status_code != 200:
+        raise LeaderboardDownloadException(
+            f"Downloading the leaderboard failed with HTTP {response.status_code}. "
+            "This is most likely caused by an expired or invalid session cookie. "
+            f"Refresh the cookie in {SESSION_COOKIE_PATH} by pasting only the cookie value."
+        )
+    leaderboard_path.parent.mkdir(exist_ok=True, parents=True)
+    with open(leaderboard_path, "w") as file:
+        file.write(response.text)
+    try:
+        return parse_leaderboard(leaderboard_path, year)
+    except InvalidLeaderboardFileException as error:
+        raise LeaderboardDownloadException(
+            "The downloaded page does not look like a personal leaderboard. "
+            "This is most likely caused by an expired or invalid session cookie. "
+            f"Refresh the cookie in {SESSION_COOKIE_PATH} by pasting only the cookie value."
+        ) from error
 
 
 def darker_color(c: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
